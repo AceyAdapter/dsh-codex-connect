@@ -107,12 +107,15 @@ export function apply(ctx: ClientContext): void {
     inject: (): { updater: OpenAICodexUpdateStore } => ({ updater }),
   }, OpenAICodexUpdateOverlay))
 
-  ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-    name: 'conversation.input.right',
-    id: 'codex-connect-task-models',
-    order: 30,
-    inject: () => ({ language: t('adaptiveTaskLanguage') }),
-  }, AdaptiveTaskControl))
+  // Keep legacy recovery available on demand without occupying the composer.
+  if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('codexTaskRecovery')) {
+    ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
+      name: 'conversation.input.right',
+      id: 'codex-connect-task-models',
+      order: 30,
+      inject: () => ({ language: t('adaptiveTaskLanguage') }),
+    }, AdaptiveTaskControl))
+  }
 
   ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
     name: 'tool.call.toolview',
