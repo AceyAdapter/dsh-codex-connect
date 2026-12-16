@@ -49,6 +49,8 @@ import { assertNoOpenAICodexProviderConflict } from './doctor.ts'
 import { imageGenerateTool } from './image-tool.ts'
 import { quotaTool } from './quota-tool.ts'
 import { viewImageTool } from './view-image.ts'
+import { registerMediaTools } from './media-tools.ts'
+import { analyzeMedia } from './media-analysis.ts'
 import { OpenAICodexTransport } from './transport.ts'
 import type { OpenAICodexTransportV1 } from './transport.ts'
 import { OpenAICodexProxyManager } from './provider-proxy.ts'
@@ -463,6 +465,7 @@ export function apply(ctx: Context, config: Config | VolatileConfig): void {
     backendRequests,
     resolveProxyUrl: resolveProviderProxyUrl,
   })
+  ctx.inject(['tools', 'fs'], toolCtx => registerMediaTools(toolCtx, analyzeMedia))
   if (config.enableQuotaTool === true) {
     ctx.inject(['tools'], toolCtx => toolCtx.tools.register(quotaTool(quota)))
   }
