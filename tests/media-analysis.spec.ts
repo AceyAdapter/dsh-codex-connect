@@ -21,6 +21,36 @@ describe('Codex Video Understanding bridge', () => {
     expect(parts.map(p => p.type)).toEqual(['input_text', 'input_text', 'input_image', 'input_audio'])
     expect(JSON.stringify(parts)).not.toMatch(/sediment|fixture|ignore me/)
   })
+  it('decodes a complete single-text MCP envelope without changing the verified parts', () => {
+    for (const audio of [true, false]) {
+      const original = fixture(audio)
+      const [metadata, view] = original.split('\n')
+      const blocks = JSON.parse(view!).item.result.content as unknown[]
+      const wrapped = event('video_view', { source_ref: ref, fps: 1 }, [text({ content: blocks })])
+      expect(videoParts(`${metadata}\n${wrapped}`, file, req)).toEqual(videoParts(original, file, req))
+    }
+  })
+  it('rejects partial, malformed, paginated, wrong-source and off-grid wrapped media', () => {
+    const [metadata, view] = fixture(false).split('\n')
+    const blocks = JSON.parse(view!).item.result.content as unknown[]
+    const info = { window_seconds: [1, 2], frame_count: 1 }
+    const wrap = (content: unknown[]) => text({ content })
+    const complete = wrap(blocks)
+    for (const content of [
+      [text({ content: blocks, truncated: true })], [text({ content: blocks, isError: true })],
+      [{ type: 'text', text: complete.text.slice(0, -1) }], [complete, complete], [wrap([complete])],
+      [wrap(blocks.slice(0, -1))], [wrap([...blocks, { type: 'text', text: '... truncated' }])],
+      [wrap([text({ ...info, next_cursor: 'more' }), ...blocks.slice(1)])],
+      [wrap([text({ ...info, source_ref: 'sediment://file_wrong' }), ...blocks.slice(1)])],
+      [wrap([blocks[0], { type: 'text', text: 'Frame at 1.5000 seconds.' }, blocks[2]])],
+      [wrap([blocks[0], blocks[1], { type: 'image', mimeType: 'image/png', data: 'AAA...' }])],
+    ]) {
+      const wrapped = event('video_view', { source_ref: ref, fps: 1 }, content)
+      expect(() => videoParts(`${metadata}\n${wrapped}`, file, req)).toThrow()
+    }
+    const short = event('video_view', { source_ref: ref, fps: 2 }, [complete])
+    expect(() => videoParts(`${metadata}\n${short}`, file, { ...req, fps: 2 })).toThrow()
+  })
   it('supports silent clips', () => {
     expect(videoParts(fixture(false), file, req)).toHaveLength(3)
   })
